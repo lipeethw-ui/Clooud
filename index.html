@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>clooud ☁️</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f1e9;color:#55504b;font-family:Arial,sans-serif;padding:25px}
+main{max-width:650px;margin:auto}
+h1{color:#8299ae;font-size:42px;margin-bottom:5px}
+.sub{color:#a59d91}
+.card{background:#fffdf9;padding:20px;border-radius:18px;margin:18px 0}
+button,input{padding:12px;border:1px solid #d9dce0;border-radius:10px;font-size:15px}
+button{background:#9aafc0;color:white;border:0;cursor:pointer}
+input{width:100%;margin:8px 0}
+.task{padding:12px;border-bottom:1px solid #eee}
+.small{font-size:12px;color:#999}
+</style>
+</head>
+<body>
+<main>
+<h1>clooud ☁️</h1>
+<p class="sub">um espaço tranquilo para seus estudos.</p>
+
+<div class="card">
+<h2>Bem-vindo ao seu cantinho!</h2>
+<p id="status">Entre com sua conta Google para começar.</p>
+<button id="login">Entrar com Google</button>
+<button id="logout" hidden>Sair</button>
+</div>
+
+<div id="app" hidden>
+<div class="card">
+<h2>♡ Meu planejamento</h2>
+<input id="task" placeholder="O que vamos estudar?">
+<button id="add">Adicionar tarefa</button>
+<div id="tasks"></div>
+</div>
+<div class="card">
+<h2>📚 Minhas anotações</h2>
+<textarea id="note" placeholder="Escreva suas anotações..." style="width:100%;height:130px;padding:12px;border:1px solid #ddd;border-radius:10px"></textarea>
+<button id="save">Salvar anotação</button>
+<p id="saved" class="small"></p>
+</div>
+</div>
+<p class="small">clooud • FUVEST 2028 • Editoração USP</p>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import {getFirestore,collection,addDoc,deleteDoc,doc,onSnapshot,query,orderBy,setDoc,getDoc} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey:"AIzaSyC6NJI3RUByv1xwOe1xB-sWwz2YhzwPb6s",
+authDomain:"clooud-76b4b.firebaseapp.com",
+projectId:"clooud-76b4b",
+storageBucket:"clooud-76b4b.firebasestorage.app",
+messagingSenderId:"965920265476",
+appId:"1:965920265476:web:68d489f21a2bad6f4fac51",
+measurementId:"G-6VFWTV96Q1"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+let user=null;
+let unsubscribe=null;
+
+document.getElementById("login").onclick=async()=>{
+try{await signInWithPopup(auth,new GoogleAuthProvider())}
+catch(e){alert("Não foi possível entrar: "+e.message)}
+};
+
+document.getElementById("logout").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,async u=>{
+user=u;
+document.getElementById("app").hidden=!u;
+document.getElementById("login").hidden=!!u;
+document.getElementById("logout").hidden=!u;
+document.getElementById("status").textContent=u?"Olá! Seus estudos estão aqui ☁️": "Entre com sua conta Google para começar.";
+if(unsubscribe)unsubscribe();
+if(!u)return;
+
+const tasks=collection(db,"users",u.uid,"tasks");
+unsubscribe=onSnapshot(query(tasks,orderBy("createdAt","desc")),snapshot=>{
+const area=document.getElementById("tasks");
+area.innerHTML="";
+snapshot.forEach(item=>{
+const data=item.data();
+const div=document.createElement("div");
+div.className="task";
+const label=document.createElement("span");
+label.textContent=data.name;
+const del=document.createElement("button");
+del.textContent="Excluir";
+del.style.float="right";
+del.onclick=()=>deleteDoc(doc(db,"users",u.uid,"tasks",item.id));
+div.append(label,del);
+area.append(div);
+});
+});
+
+const noteRef=doc(db,"users",u.uid,"notes","principal");
+const saved=await getDoc(noteRef);
+if(saved.exists())document.getElementById("note").value=saved.data().text||"";
+});
+
+document.getElementById("add").onclick=async()=>{
+const field=document.getElementById("task");
+if(!field.value.trim()||!user)return;
+await addDoc(collection(db,"users",user.uid,"tasks"),{
+name:field.value.trim(),
+createdAt:Date.now()
+});
+field.value="";
+};
+
+document.getElementById("save").onclick=async()=>{
+if(!user)return;
+await setDoc(doc(db,"users",user.uid,"notes","principal"),{
+text:document.getElementById("note").value
+});
+document.getElementById("saved").textContent="Anotação salva ☁️";
+};
+</script>
+</body>
+</html>
